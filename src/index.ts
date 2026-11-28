@@ -35,9 +35,10 @@ async function fetchJson(url: string, headers: Record<string, string> = {}) {
 }
 
 async function searchModrinth(query: string, limit: number, gameVersion?: string, loader?: string) {
-  const params = new URLSearchParams({ query, limit: String(limit), facets: JSON.stringify([["project_type:mod"], ["project_type:modpack"], ["project_type:plugin"], ["project_type:datapack"]]) });
-  if (gameVersion) params.set("game_versions", JSON.stringify([gameVersion]));
-  if (loader) params.set("categories", JSON.stringify([loader.toLowerCase()]));
+  const facets: string[][] = [["project_type:mod", "project_type:modpack", "project_type:plugin", "project_type:datapack"]];
+  if (gameVersion) facets.push([`versions:${gameVersion}`]);
+  if (loader) facets.push([`categories:${loader.toLowerCase()}`]);
+  const params = new URLSearchParams({ query, limit: String(limit), facets: JSON.stringify(facets) });
   const data = await fetchJson(`https://api.modrinth.com/v2/search?${params}`);
   return (data.hits ?? []).map((item: any) => ({
     source: "modrinth", id: item.project_id, slug: item.slug, title: item.title,
