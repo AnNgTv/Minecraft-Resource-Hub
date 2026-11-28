@@ -1,0 +1,56 @@
+name: Scheduled Runtime Check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/scheduled-runtime.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-runtime-check
+  cancel-in-progress: true
+
+jobs:
+  runtime-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build
+        run: npm run build
+
+      - name: Start service and verify endpoints
+        shell: bash
+        run: |
+          PORT=3000 HOST=127.0.0.1 npm start > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for attempt in {1..25}; do
+            if curl --silent --fail http://127.0.0.1:3000/health > health.json; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl --fail --silent http://127.0.0.1:3000/health
+          curl --fail --silent http://127.0.0.1:3000/
