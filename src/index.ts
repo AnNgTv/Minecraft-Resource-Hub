@@ -7,11 +7,17 @@ const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const USER_AGENT = process.env.USER_AGENT ?? "MinecraftResourceHub/0.1.0";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+const CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type, authorization, mcp-session-id, last-event-id",
+  "access-control-expose-headers": "mcp-session-id"
+};
 
 type Source = "modrinth" | "curseforge" | "spigot";
 
 function json(res: ServerResponse, status: number, data: unknown) {
-  res.writeHead(status, JSON_HEADERS);
+  res.writeHead(status, { ...JSON_HEADERS, ...CORS_HEADERS });
   res.end(JSON.stringify(data));
 }
 
