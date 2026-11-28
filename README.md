@@ -64,6 +64,24 @@ GET /api/search?q=fabric-api&source=modrinth&game_version=1.20.1&loader=fabric
 
 Supported query parameters: `q` (required), `source` (`all`, `modrinth`, `curseforge`, `spigot`), `limit` (1-30), `game_version`, and `loader`.
 
+## Install as an npm package
+
+The project is published through **GitHub Packages** under the `@anngtv` scope. After a GitHub Release is published and the package workflow succeeds, configure npm to use GitHub Packages:
+
+```bash
+npm config set @anngtv:registry https://npm.pkg.github.com
+```
+
+Install it with:
+
+```bash
+npm install @anngtv/minecraft-resource-hub
+```
+
+GitHub Packages may require authentication to install, depending on package visibility and account access. Create a GitHub personal access token with read access to packages and sign in to the registry; never share the token.
+
+To publish a new version, update the `version` in `package.json`, push the change, then create and publish a GitHub Release using a matching tag (for example, `v0.1.1`). The `Publish GitHub Package` workflow builds and publishes the package automatically.
+
 ## Run locally
 
 Requires Node.js 22 or newer.
