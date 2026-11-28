@@ -1,25 +1,68 @@
 # Minecraft Resource Hub
 
-A unified **MCP + REST gateway** for discovering Minecraft mods, modpacks, plugins, datapacks and related source repositories.
+A unified **MCP + REST gateway** for discovering Minecraft mods, modpacks, plugins, datapacks and source repositories.
+
+## Live service
+
+- Base URL: https://minecraft-resource-hub.onrender.com
+- Health: https://minecraft-resource-hub.onrender.com/health
+- MCP endpoint: https://minecraft-resource-hub.onrender.com/mcp
+- REST search: `/api/search?q=sodium&source=modrinth`
+
+The service runs on Render's free web-service plan. Free instances may sleep after inactivity and take a short time to wake.
 
 ## Providers
 
 | Provider | Support | Notes |
 | --- | --- | --- |
 | Modrinth | Search, project details, versions, compatibility | Official Modrinth API |
-| CurseForge | Search | Requires your own CurseForge API key |
-| SpigotMC | Resource search | Uses the community-maintained Spiget API, not an official SpigotMC API |
+| CurseForge | Search, project details, versions | Requires your own CurseForge API key |
+| SpigotMC | Resource search, details, versions | Uses the community-maintained Spiget API, not an official SpigotMC API |
 | GitHub | Repository search | Public repositories; optional token raises rate limits |
 
 ## MCP tools
 
 - `search_resources`: search across providers
-- `get_resource`: Modrinth project details and versions
-- `get_versions`: filter Modrinth versions by game version and loader
-- `check_compatibility`: check a Modrinth project's published versions
+- `get_resource`: resource details and recent versions
+- `get_versions`: list versions, with optional game-version and loader filters where supported
+- `check_compatibility`: check Modrinth releases against a Minecraft version and loader
 - `search_github`: find related public GitHub repositories
 
-The MCP endpoint is `/mcp` (Streamable HTTP, stateless POST). A simple REST search endpoint is also available at `/api/search?q=...`.
+Connect an MCP-compatible client using the Streamable HTTP URL:
+
+```text
+https://minecraft-resource-hub.onrender.com/mcp
+```
+
+Example VS Code `mcp.json` entry:
+
+```json
+{
+  "servers": {
+    "minecraft-resource-hub": {
+      "type": "http",
+      "url": "https://minecraft-resource-hub.onrender.com/mcp"
+    }
+  }
+}
+```
+
+## REST API
+
+Search all providers:
+
+```http
+GET /api/search?q=sodium
+```
+
+Choose a provider and filter:
+
+```http
+GET /api/search?q=worldedit&source=spigot&limit=10
+GET /api/search?q=fabric-api&source=modrinth&game_version=1.20.1&loader=fabric
+```
+
+Supported query parameters: `q` (required), `source` (`all`, `modrinth`, `curseforge`, `spigot`), `limit` (1-30), `game_version`, and `loader`.
 
 ## Run locally
 
@@ -58,8 +101,9 @@ The included Dockerfile can be used by Render, Railway or another Docker-capable
 
 - Search results and compatibility data depend on upstream provider availability and rate limits.
 - Compatibility checking currently uses Modrinth version metadata. It does not guarantee that a mod works with another mod or a particular server setup.
-- Spigot resource discovery uses Spiget, a community API. It is not an official SpigotMC integration.
-- CurseForge search is unavailable until `CURSEFORGE_API_KEY` is configured.
+- Spiget is a community API, not an official SpigotMC integration.
+- CurseForge search/details/versions are unavailable until `CURSEFORGE_API_KEY` is configured.
+- The public demo currently has no user authentication. Do not submit private information or secrets.
 
 ## Support
 
