@@ -91,12 +91,30 @@ async function searchResources(query: string, source: Source | "all" = "all", li
   return { query, results, sources_checked: sources };
 }
 
-async function getModrinthProject(id: string) {
+async function getResource(id: string, source: Source = "modrinth") {
+  if (source === "modrinth") {
+    const [project, versions] = await Promise.all([
+      fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(id)}`),
+      fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(id)}/version`)
+    ]);
+    return { source, project, versions };
+  }
+  if (source === "curseforge") {
+    const key = process.env.CURSEFORGE_API_KEY;
+    if (!key) throw new Error("CurseForge is not configured. Set CURSEFORGE_API_KEY in the hosting environment.");
+    if (!/^\\d+$/.test(id)) throw new Error("CurseForge resource IDs must be numeric.");
+    const [project, files] = await Promise.all([
+      fetchJson(`https://api.curseforge.com/v1/mods/${id}`, { "x-api-key": key }),
+      fetchJson(`https://api.curseforge.com/v1/mods/${id}/files?pageSize=20&index=0`, { "x-api-key": key })
+    ]);
+    return { source, project: project.data, versions: files.data };
+  }
+  if (!/^\\d+$/.test(id)) throw new Error("Spigot resource IDs must be numeric.");
   const [project, versions] = await Promise.all([
-    fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(id)}`),
-    fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(id)}/version`)
+    fetchJson(`https://api.spiget.org/v2/resources/${id}`),
+    fetchJson(`https://api.spiget.org/v2/resources/${id}/versions?size=20&sort=-releaseDate`)
   ]);
-  return { source: "modrinth", project, versions };
+  return { source, project, versions };
 }
 
 async function searchGitHub(query: string, limit = 10) {
@@ -128,25 +146,43 @@ function createMcpServer() {
   }));
 
   server.registerTool("get_resource", {
-    description: "Get detailed Modrinth project information and its available versions by project ID or slug.",
-    inputSchema: { project_id_or_slug: z.string().min(1) }
-  }, async ({ project_id_or_slug }) => ({
-    content: [{ type: "text", text: JSON.stringify(await getModrinthProject(project_id_or_slug), null, 2) }]
+    description: "Get resource details and recent versions from Modrinth, CurseForge or SpigotMC (via Spiget).",
+    inputSchema: {
+      resource_id: z.string().min(1),
+      source: z.enum(["modrinth", "curseforge", "spigot"]).optional()
+    }
+  }, async ({ resource_id, source }) => ({
+    content: [{ type: "text", text: JSON.stringify(await getResource(resource_id, source), null, 2) }]
   }));
 
   server.registerTool("get_versions", {
-    description: "List available Modrinth versions for a project, optionally filtered by Minecraft version and loader.",
+    description: "List recent releases for a resource from Modrinth, CurseForge or SpigotMC (via Spiget).",
     inputSchema: {
-      project_id_or_slug: z.string().min(1),
+      resource_id: z.string().min(1),
+      source: z.enum(["modrinth", "curseforge", "spigot"]).optional(),
       game_version: z.string().optional(),
       loader: z.string().optional()
     }
-  }, async ({ project_id_or_slug, game_version, loader }) => {
+  }, async ({ resource_id, source = "modrinth", game_version, loader }) => {
+    if (source === "curseforge") {
+      const key = process.env.CURSEFORGE_API_KEY;
+      if (!key) throw new Error("CurseForge is not configured. Set CURSEFORGE_API_KEY in the hosting environment.");
+      if (!/^\\d+$/.test(resource_id)) throw new Error("CurseForge resource IDs must be numeric.");
+      const params = new URLSearchParams({ pageSize: "50", index: "0" });
+      if (game_version) params.set("gameVersion", game_version);
+      const data = await fetchJson(`https://api.curseforge.com/v1/mods/${resource_id}/files?${params}`, { "x-api-key": key });
+      return { content: [{ type: "text", text: JSON.stringify(data.data, null, 2) }] };
+    }
+    if (source === "spigot") {
+      if (!/^\\d+$/.test(resource_id)) throw new Error("Spigot resource IDs must be numeric.");
+      const data = await fetchJson(`https://api.spiget.org/v2/resources/${resource_id}/versions?size=50&sort=-releaseDate`);
+      return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+    }
     const params = new URLSearchParams();
     if (game_version) params.set("game_versions", JSON.stringify([game_version]));
     if (loader) params.set("loaders", JSON.stringify([loader.toLowerCase()]));
     const suffix = params.size ? `?${params}` : "";
-    const versions = await fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(project_id_or_slug)}/version${suffix}`);
+    const versions = await fetchJson(`https://api.modrinth.com/v2/project/${encodeURIComponent(resource_id)}/version${suffix}`);
     return { content: [{ type: "text", text: JSON.stringify(versions, null, 2) }] };
   });
 
