@@ -11,6 +11,12 @@ A unified **MCP + REST gateway** for discovering Minecraft mods, modpacks, plugi
 
 The service runs on Render's free web-service plan. Free instances may sleep after inactivity and take a short time to wake.
 
+## Scheduled GitHub Actions checks
+
+GitHub Actions runs a runtime check every 5 minutes and can also be started manually from the Actions tab. Each run installs dependencies, builds the project, starts the HTTP service briefly, and checks `/` and `/health`.
+
+**Important:** GitHub-hosted runners are temporary. The scheduled workflow does not keep the REST API or MCP endpoint online between runs and does not provide a permanent public URL. Use the Render demo above or another always-on host when clients need to connect to the API.
+
 ## Providers
 
 | Provider | Support | Notes |
